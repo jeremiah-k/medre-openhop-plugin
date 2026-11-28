@@ -29,7 +29,7 @@ the MEDRE hardware lab's openHop interoperability work passes.
    The manager's settings JSON is not a secret store. Keep credentials, keys,
    and transport state in MEDRE's private home; do not put them into settings.
 4. Validate using the plugin venv's `python -I -m medre config check --config
-   PATH` and `routes plan --config PATH`, with `MEDRE_HOME` set to the private
+PATH` and `routes plan --config PATH`, with `MEDRE_HOME` set to the private
    MEDRE home. Do not run a second runtime for health checks. Review routes,
    explicitly enable the intended test route, and enable/start from openHop.
 5. Use the existing dashboard or HA plugin lifecycle services to stop/start.

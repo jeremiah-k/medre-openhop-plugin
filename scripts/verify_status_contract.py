@@ -2,6 +2,7 @@
 
 Only cached runtime facts are doubled; this is not a running bridge or HA instance.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,7 @@ from types import SimpleNamespace
 
 
 async def verify(core: Path, repeater: Path, ha: Path, wheel: Path) -> None:
-    sys.path.insert(0, str(repeater.resolve()))
+    sys.path.insert(0, str(repeater))
     from repeater.plugins.manager import PluginManager
     from repeater.plugins.manifest import load_manifest_from_wheel
     from repeater.plugins.storage import PluginStorage
@@ -46,9 +47,10 @@ async def verify(core: Path, repeater: Path, ha: Path, wheel: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         writer = status_type(path)
         await writer.initialize()
-        assert parse(manager.get_runtime(manifest.id), expected_pid=os.getpid())[
-            "phase"
-        ] == "starting"
+        assert (
+            parse(manager.get_runtime(manifest.id), expected_pid=os.getpid())["phase"]
+            == "starting"
+        )
         writer.app = SimpleNamespace(
             started_adapter_ids=["private-adapter"],
             live_health=SimpleNamespace(
@@ -81,11 +83,16 @@ async def verify(core: Path, repeater: Path, ha: Path, wheel: Path) -> None:
         assert stopped["startup_routes_registered"] == 1
         assert stopped["startup_routes_blocked"] == 1
         writer.close()
-    print("PASS exact source contract: wheel manifest/defaults, status writer, manager reader, HA parser, PID and staleness rejection")
+    print(
+        "PASS exact source contract: wheel manifest/defaults, status writer, manager reader, HA parser, PID and staleness rejection"
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("core", "repeater", "ha", "wheel"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    asyncio.run(verify(**vars(parser.parse_args())))
+    kwargs = vars(parser.parse_args())
+    # Blocking path resolution stays out of the async flow.
+    kwargs["repeater"] = kwargs["repeater"].resolve()
+    asyncio.run(verify(**kwargs))
