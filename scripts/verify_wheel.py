@@ -84,9 +84,9 @@ def verify(wheel: Path) -> None:
         # metadata for the three expected roots, with actual RECORD entries,
         # so the same fail-closed dependency gate runs in the wheel smoke.
         for name, version in (
-            ("medre", "0.2.3"),
-            ("medre-adapter-meshcore", "0.2.0"),
-            ("medre-adapter-meshtastic", "0.2.1"),
+            ("medre", "0.3.0"),
+            ("medre-adapter-meshcore", "0.3.0"),
+            ("medre-adapter-meshtastic", "0.3.0"),
         ):
             info = site / f"{name.replace('-', '_')}-{version}.dist-info"
             info.mkdir()

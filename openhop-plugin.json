@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "medre.bridge",
   "name": "MEDRE Bridge",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Cross-network message routing through MEDRE",
   "runtime": {
     "type": "python",
