@@ -6,7 +6,7 @@ import fcntl
 import json
 import os
 import stat
-import subprocess
+import subprocess  # nosec B404 - drives the pinned interpreter with literal argv
 import sys
 import time
 from pathlib import Path
@@ -129,7 +129,7 @@ def _check_status_support(args: list[str], env: dict[str, str]) -> None:
     if "--status-file" not in args:
         return
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - pinned interpreter probes the installed CLI help
             [sys.executable, "-I", "-m", "medre", "run", "--help"],
             env=env,
             capture_output=True,
@@ -149,7 +149,7 @@ def _probe_adapter_closure(
 ) -> dict[str, Any]:
     """Inspect the isolated dependency closure; unavailable is never healthy."""
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - pinned interpreter runs a package-local probe
             [sys.executable, "-I", str(_PROBE_PATH), extra_site],
             capture_output=True,
             timeout=timeout,
@@ -205,7 +205,7 @@ def _install_requirements(
     if remaining <= 0:
         raise LaunchError("Dependency repair exceeded its time budget")
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - pinned interpreter installs the fail-closed dependency set
             [
                 sys.executable,
                 "-I",
@@ -288,7 +288,9 @@ def main() -> int:
         args, env = _prepare(data, os.environ)
         _check_status_support(args, env)
         _ensure_adapter_closure(os.environ)
-        os.execve(sys.executable, args, env)
+        os.execve(
+            sys.executable, args, env
+        )  # nosec B606 - replaces this process with the pinned interpreter and a literal argv
     except LaunchError as exc:
         print(f"MEDRE plugin configuration: {exc}", file=sys.stderr)
     except OSError:

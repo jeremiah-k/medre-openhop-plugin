@@ -9,8 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
-import sys
+import subprocess  # nosec B404 - drives throwaway-venv interpreters with literal argv
 import tempfile
 import time
 import venv
@@ -51,7 +50,7 @@ def verify(wheel: Path) -> None:
         root = Path(directory)
         venv.EnvBuilder(with_pip=True).create(root / "venv")
         python = root / "venv/bin/python"
-        subprocess.run(
+        subprocess.run(  # nosec B603 - throwaway venv interpreter installs the built wheel offline
             [
                 str(python),
                 "-I",
@@ -66,7 +65,7 @@ def verify(wheel: Path) -> None:
             timeout=60,
         )
         site = Path(
-            subprocess.check_output(
+            subprocess.check_output(  # nosec B603 - venv interpreter prints its sysconfig path
                 [
                     str(python),
                     "-I",
@@ -116,7 +115,7 @@ def verify(wheel: Path) -> None:
             MEDRE_HOME="wrong",
         )
         command = [str(root / "venv/bin/medre-openhop")]
-        process = subprocess.Popen(
+        process = subprocess.Popen(  # nosec B603 - installed launcher proves process ownership
             command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
         )
         try:
@@ -145,8 +144,10 @@ def verify(wheel: Path) -> None:
                 "--status-file",
                 str(data / "runtime.json"),
             ]
-            duplicate = subprocess.run(
-                command, env=env, capture_output=True, text=True, timeout=10
+            duplicate = (
+                subprocess.run(  # nosec B603 - re-run proves the exclusive-lock refusal
+                    command, env=env, capture_output=True, text=True, timeout=10
+                )
             )
             assert (
                 duplicate.returncode == 2
