@@ -83,7 +83,7 @@ supported stopped-state procedure. Uninstall with data deletion is destructive.
 
 Generic installed-plugin state, start/stop and settings work with the existing
 HA integration. The optional `live_status` setting defaults to `false` so the
-plugin is compatible with unmodified MEDRE 0.2.3. Enable it **only** when the
+plugin is compatible with unmodified MEDRE 0.3.0. Enable it **only** when the
 installed MEDRE supports `run --status-file` (the accompanying core candidate).
 It publishes the content-free heartbeat to `data/runtime.json`; the manager's
 existing runtime endpoint reads it. The accompanying HA candidate adds
