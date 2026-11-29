@@ -5,16 +5,16 @@ plugin. Uses the existing MeshCore TCP adapter; openHop owns the companion
 identity, packet routing and radio. MEDRE owns cross-network routes. Neither
 process imports the other project's Python modules.
 
-**Qualification status:** development candidate; not published or qualified for
-live RF or Home Assistant OS deployment. Do not enable production routes until
-the MEDRE hardware lab's openHop interoperability work passes.
+The Docker lab exercises the MeshCore companion path. Use
+[the deployment checklist](docs/qualification.md) before enabling a route
+on a physical radio or Home Assistant OS.
 
 ## Install and configure
 
 1. Build a wheel from the pinned source environment (`uv build --wheel`). The
-   wheel contains the manager's schema-1 manifest and settings defaults. Its
-   direct requirements match the November 24 MEDRE stack. Use a controlled
-   wheel source for reproducible installs; the plugin manager's wheel checksum
+   wheel contains the manager's schema-1 manifest and settings defaults. It
+   pins MEDRE, the MeshCore adapter and the Meshtastic adapter to 0.3.0.
+   Use a controlled wheel source for reproducible installs; the plugin manager's wheel checksum
    does not lock transitive dependencies. Check Python >=3.11 and native SDK
    availability on the actual target (including ARM64).
 2. Install the local wheel from openHop's Plugins dashboard. Keep the new
@@ -24,7 +24,8 @@ the MEDRE hardware lab's openHop interoperability work passes.
    probes or second clients against a companion already in use.
 3. As the repeater service account, create the private YAML at
    `<plugin data>/medre/config.yaml` (mode 0600), using the MEDRE configuration
-   guide. `examples/bridge.yaml` is a disabled-route starting point; replace
+   [configuration guide](https://github.com/jeremiah-k/medre/blob/main/docs/ops/configuration.md).
+   [The example bridge YAML](examples/bridge.yaml) has a disabled route. Replace
    its placeholders with actual provisioned channel indices and endpoints.
    The manager's settings JSON is not a secret store. Keep credentials, keys,
    and transport state in MEDRE's private home; do not put them into settings.
@@ -82,12 +83,10 @@ supported stopped-state procedure. Uninstall with data deletion is destructive.
 ## Home Assistant and status
 
 Generic installed-plugin state, start/stop and settings work with the existing
-HA integration. The optional `live_status` setting defaults to `false` so the
-plugin is compatible with unmodified MEDRE 0.3.0. Enable it **only** when the
-installed MEDRE supports `run --status-file` (the accompanying core candidate).
-It publishes the content-free heartbeat to `data/runtime.json`; the manager's
-existing runtime endpoint reads it. The accompanying HA candidate adds
-read-only sensors. An unsupported CLI flag fails startup rather than silently
+HA integration. Set `live_status` to `true` to publish the heartbeat from MEDRE 0.3.0
+to the plugin's `data/runtime.json`. The repeater's runtime endpoint
+serves that file. The Home Assistant monitoring change adds read-only
+sensors for installations that include it. An unsupported CLI flag fails startup rather than silently
 claiming telemetry works. A stale heartbeat is not current health, and process
 state is not recipient delivery evidence.
 
@@ -100,9 +99,8 @@ code running under the repeater account, not a security sandbox.
 
 `PYTHONPATH=src python -m pytest -q` executes launcher tests without a radio.
 Build/verify/install the wheel, qualify actual core and SDK versions, then run
-lab campaigns before publishing a catalogue entry. See `docs/qualification.md`.
+the deployment checks before publishing a catalogue entry. See `docs/qualification.md`.
 
 The existing `data/medre` directory must remain private (mode 0700). Enabling
 `live_status` requires the installed MEDRE CLI to advertise `--status-file`;
-the launcher checks this once before exec. The pinned released core does not
-acquire that optional feature until the corresponding core release is qualified.
+the launcher checks this once before exec.
