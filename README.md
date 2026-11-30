@@ -13,7 +13,7 @@ the MEDRE hardware lab's openHop interoperability work passes.
 
 1. Build a wheel from the pinned source environment (`uv build --wheel`). The
    wheel contains the manager's schema-1 manifest and settings defaults. Its
-   direct requirements match the November 24 MEDRE stack. Use a controlled
+   direct requirements pin MEDRE, MeshCore, and Meshtastic to 0.3.0. Use a controlled
    wheel source for reproducible installs; the plugin manager's wheel checksum
    does not lock transitive dependencies. Check Python >=3.11 and native SDK
    availability on the actual target (including ARM64).
@@ -23,8 +23,9 @@ the MEDRE hardware lab's openHop interoperability work passes.
    identity, channel configuration and private TCP listener. No connectivity
    probes or second clients against a companion already in use.
 3. As the repeater service account, create the private YAML at
-   `<plugin data>/medre/config.yaml` (mode 0600), using the MEDRE configuration
-   guide. `examples/bridge.yaml` is a disabled-route starting point; replace
+   `<plugin data>/medre/config.yaml` (mode 0600), using the
+   [MEDRE configuration guide](https://github.com/jeremiah-k/medre/blob/main/docs/ops/configuration.md).
+   [The example bridge](examples/bridge.yaml) starts with disabled routes. Replace
    its placeholders with actual provisioned channel indices and endpoints.
    The manager's settings JSON is not a secret store. Keep credentials, keys,
    and transport state in MEDRE's private home; do not put them into settings.
@@ -81,15 +82,14 @@ supported stopped-state procedure. Uninstall with data deletion is destructive.
 
 ## Home Assistant and status
 
-Generic installed-plugin state, start/stop and settings work with the existing
-HA integration. The optional `live_status` setting defaults to `false` so the
-plugin is compatible with unmodified MEDRE 0.3.0. Enable it **only** when the
-installed MEDRE supports `run --status-file` (the accompanying core candidate).
-It publishes the content-free heartbeat to `data/runtime.json`; the manager's
-existing runtime endpoint reads it. The accompanying HA candidate adds
-read-only sensors. An unsupported CLI flag fails startup rather than silently
-claiming telemetry works. A stale heartbeat is not current health, and process
-state is not recipient delivery evidence.
+Generic plugin state, start/stop, and settings work with the existing HA
+integration. The optional `live_status` setting defaults to `false`.
+MEDRE 0.3.0 supports `run --status-file`. When enabled, it writes a content-free
+heartbeat to `data/runtime.json` for the manager's runtime endpoint. The
+Home Assistant monitoring extension can expose it through read-only sensors
+when installed separately.
+Check heartbeat freshness before treating a sensor value as current. Verify
+message delivery from the receiving client.
 
 No openHop credentials, companion private key, MQTT broker, HA token or new
 transport adapter is required. The companion TCP endpoint is unauthenticated;
@@ -102,7 +102,5 @@ code running under the repeater account, not a security sandbox.
 Build/verify/install the wheel, qualify actual core and SDK versions, then run
 lab campaigns before publishing a catalogue entry. See `docs/qualification.md`.
 
-The existing `data/medre` directory must remain private (mode 0700). Enabling
-`live_status` requires the installed MEDRE CLI to advertise `--status-file`;
-the launcher checks this once before exec. The pinned released core does not
-acquire that optional feature until the corresponding core release is qualified.
+Keep the existing `data/medre` directory private (mode 0700). When `live_status`
+is enabled, the launcher checks for `--status-file` before starting MEDRE.
