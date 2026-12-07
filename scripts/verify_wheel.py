@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess  # nosec B404 - drives throwaway-venv interpreters with literal argv
 import tempfile
 import time
@@ -33,6 +34,43 @@ while True:
 """
 
 
+STAND_IN_ROOTS = (
+    "medre",
+    "medre-adapter-meshcore",
+    "medre-adapter-meshtastic",
+)
+
+
+def _canonical(name: str) -> str:
+    """Return the PEP 503 normalized form of a distribution name."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _planted_versions(archive: zipfile.ZipFile) -> dict[str, str]:
+    """Read the wheel's exact dependency pins for the stand-in roots.
+
+    The smoke installs the wheel without dependencies and plants a stand-in
+    closure, so the planted versions must be the wheel's own declared pins.
+    A stale or invented version would fail the launcher's fail-closed
+    dependency gate, which reports any installed version outside the wheel's
+    specifiers as a manual-repair blocker instead of launching.
+    """
+    metadata_paths = [
+        p for p in archive.namelist() if p.endswith(".dist-info/METADATA")
+    ]
+    assert len(metadata_paths) == 1
+    pins: dict[str, str] = {}
+    for line in archive.read(metadata_paths[0]).decode().splitlines():
+        match = re.fullmatch(
+            r"Requires-Dist: ([A-Za-z0-9._-]+)==([A-Za-z0-9._!+-]+)", line.strip()
+        )
+        if match:
+            pins[_canonical(match.group(1))] = match.group(2)
+    missing = [name for name in STAND_IN_ROOTS if name not in pins]
+    assert not missing, f"wheel lacks exact pins for {missing}"
+    return pins
+
+
 def verify(wheel: Path) -> None:
     wheel = wheel.resolve(strict=True)
     with zipfile.ZipFile(wheel) as archive:
@@ -46,6 +84,7 @@ def verify(wheel: Path) -> None:
         assert manifest["id"] == "medre.bridge"
         assert manifest["runtime"]["entrypoint"] == "medre-openhop"
         assert manifest["config"]["defaults"] == {"live_status": False}
+        pins = _planted_versions(archive)
     with tempfile.TemporaryDirectory(prefix="medre-wheel-") as directory:
         root = Path(directory)
         venv.EnvBuilder(with_pip=True).create(root / "venv")
@@ -81,13 +120,11 @@ def verify(wheel: Path) -> None:
         (fake / "__init__.py").write_text("")
         (fake / "__main__.py").write_text(STAND_IN)
         # The stand-in is intentionally not a real installation. Supply
-        # metadata for the three expected roots, with actual RECORD entries,
-        # so the same fail-closed dependency gate runs in the wheel smoke.
-        for name, version in (
-            ("medre", "0.3.0"),
-            ("medre-adapter-meshcore", "0.3.0"),
-            ("medre-adapter-meshtastic", "0.3.0"),
-        ):
+        # metadata for the three expected roots at the wheel's own exact
+        # pins, with actual RECORD entries, so the same fail-closed
+        # dependency gate runs in the wheel smoke.
+        for name in STAND_IN_ROOTS:
+            version = pins[name]
             info = site / f"{name.replace('-', '_')}-{version}.dist-info"
             info.mkdir()
             (info / "METADATA").write_text(
