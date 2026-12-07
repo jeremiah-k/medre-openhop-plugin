@@ -7,7 +7,12 @@ process imports the other project's Python modules.
 
 **Qualification status:** development candidate; not published or qualified for
 live RF or Home Assistant OS deployment. Do not enable production routes until
-the MEDRE hardware lab's openHop interoperability work passes.
+the MEDRE hardware lab's openHop interoperability work passes. The integration
+adds no transport adapter: MEDRE connects to a dedicated openHop virtual
+companion through the existing MeshCore TCP adapter, while openHop keeps the
+companion identity and radio. The qualified openHop core and repeater revisions
+are fork pins recorded by the hardware lab; nothing is merged upstream yet, and
+upstreaming tighter integration remains pending.
 
 ## Install and configure
 
