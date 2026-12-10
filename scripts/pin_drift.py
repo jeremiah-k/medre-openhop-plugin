@@ -8,7 +8,7 @@ PyPI JSON API for each package's releases, and classifies the lag:
   * a pin that no longer resolves on the index, or one that trails a
     release by a minor version or more, exits 1 with one ``::error``
     annotation per pin;
-  * patch-level lag emits a ``::warning`` annotation and exits 0 --
+  * patch-level lag is reported in the job summary and exits 0 --
     during active work the plugin is usually only patch-level behind,
     and Renovate already proposes those bumps;
   * an unreachable or unparsable index exits 2, so an incomplete check
@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import tomllib
 import urllib.error
@@ -49,6 +50,8 @@ def pinned_versions(pyproject_text: bytes) -> dict[str, str]:
 
 def version_tuple(version: str) -> tuple[int, ...]:
     """A release version as a comparable tuple (releases are X.Y.Z)."""
+    if re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", version) is None:
+        raise ValueError("expected a stable X.Y or X.Y.Z release")
     return tuple(int(part) for part in version.split("."))
 
 
@@ -116,7 +119,22 @@ def fetch_releases(package: str) -> tuple[str, frozenset[str]]:
         if error.code == 404:
             raise IndexMiss(package) from error
         raise
-    return document["info"]["version"], frozenset(document.get("releases", {}))
+    releases = document["releases"]
+    if not isinstance(releases, dict):
+        raise ValueError("invalid release index")
+    available = set()
+    for version, files in releases.items():
+        if not isinstance(files, list) or any(
+            not isinstance(file, dict) or type(file.get("yanked")) is not bool
+            for file in files
+        ):
+            raise ValueError("invalid release file metadata")
+        if any(not file["yanked"] for file in files):
+            available.add(version)
+    stable = [v for v in available if re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", v)]
+    if not stable:
+        raise ValueError("no available stable releases")
+    return max(stable, key=version_tuple), frozenset(available)
 
 
 def main(argv: list[str] | None = None, *, fetch=fetch_releases) -> int:
@@ -151,7 +169,11 @@ def main(argv: list[str] | None = None, *, fetch=fetch_releases) -> int:
             )
             return 2
 
-    errors, warnings = review(pinned, index)
+    try:
+        errors, warnings = review(pinned, index)
+    except ValueError as error:
+        print(f"pin drift check cannot compare versions: {error}", file=sys.stderr)
+        return 2
     if args.verbose:
         for package in sorted(pinned):
             if package not in index:
@@ -160,7 +182,7 @@ def main(argv: list[str] | None = None, *, fetch=fetch_releases) -> int:
             latest, released = index[package]
             print(f"{package}: pinned {pinned[package]}, released {latest}")
     for package, pinned_version, reason in warnings:
-        print(f"::warning::{package} pin {pinned_version} {reason}")
+        print(f"Patch lag: {package} pin {pinned_version} {reason}")
     for package, pinned_version, reason in errors:
         print(f"::error::{package} pin {pinned_version} {reason}")
     return 1 if errors else 0

@@ -115,7 +115,8 @@ def test_patch_lag_warns_without_failing(capsys, monkeypatch):
     )
     assert run_main(monkeypatch, fetch=fetch) == 0
     out = capsys.readouterr().out
-    assert "::warning::medre-adapter-meshcore pin 0.3.3 trails release 0.3.4" in out
+    assert "Patch lag: medre-adapter-meshcore pin 0.3.3 trails release 0.3.4" in out
+    assert "::warning::" not in out
     assert "::error::" not in out
     assert "pinned" not in out, "quiet runs print no per-pin detail"
 
@@ -194,3 +195,41 @@ def test_the_canary_is_a_read_only_scheduled_report():
     assert "scripts/pin_drift.py" in commands
     assert "git push" not in commands
     assert "gh " not in commands
+
+
+def test_index_ignores_yanked_empty_and_prerelease_candidates(monkeypatch):
+    import io
+    import json
+
+    module = drift_module()
+    payload = {
+        "info": {"version": "9.0.0rc1"},
+        "releases": {
+            "0.3.5": [{"yanked": False}],
+            "0.3.6": [{"yanked": False}],
+            "0.4.0": [{"yanked": True}],
+            "0.5.0": [],
+            "9.0.0rc1": [{"yanked": False}],
+        },
+    }
+    monkeypatch.setattr(
+        module.urllib.request,
+        "urlopen",
+        lambda *a, **kw: io.BytesIO(json.dumps(payload).encode()),
+    )
+    latest, available = module.fetch_releases("medre")
+    assert latest == "0.3.6"
+    assert "0.4.0" not in available and "0.5.0" not in available
+    assert module.review({"medre": "0.4.0"}, {"medre": (latest, available)})[0]
+
+
+def test_unsupported_version_comparison_is_incomplete(capsys, monkeypatch):
+    fetch = index_of_versions(
+        medre=("0.3.5", "0.4.0rc1"),
+        **{
+            "medre-adapter-meshcore": ("0.3.3",),
+            "medre-adapter-meshtastic": ("0.3.2",),
+        },
+    )
+    assert run_main(monkeypatch, fetch=fetch) == 2
+    assert "cannot compare versions" in capsys.readouterr().err

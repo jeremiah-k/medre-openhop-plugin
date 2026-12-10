@@ -50,13 +50,13 @@ jobs:
               echo "proposes updates; this canary reports when a pin is behind and"
               echo "nothing is proposing it. The canary only reports; it never updates"
               echo "pins, opens pull requests or pushes."
-            elif [[ -f pin-drift.log ]] && grep -q '::warning::' pin-drift.log; then
+            elif [[ -f pin-drift.log ]] && grep -q '^Patch lag:' pin-drift.log; then
               echo "## Patch-level pin lag"
               echo ""
               echo "Every pin still resolves and sits within its release's minor line;"
               echo "Renovate proposes these bumps, so the canary stays green:"
               echo ""
-              grep '::warning::' pin-drift.log | sed 's/::warning::/- /'
+              grep '^Patch lag:' pin-drift.log | sed 's/^Patch lag: /- /'
             elif [[ -f pin-drift.log ]] && grep -q 'pin drift check ' pin-drift.log; then
               echo "## Pin drift check could not complete"
               echo ""
