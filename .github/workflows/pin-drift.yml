@@ -1,0 +1,65 @@
+name: Pin drift canary
+
+on:
+  schedule:
+    # Weekly, Mondays 08:40 UTC, shortly after core's adapter-pin canary
+    # (daily 08:30 UTC); this check consults only the PyPI index.
+    - cron: "40 8 * * 1" # yamllint disable-line rule:quoted-strings
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  GIT_TERMINAL_PROMPT: "0"
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  pin-drift:
+    name: Plugin pins vs PyPI releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare plugin pins with PyPI releases
+        run: |
+          set -o pipefail
+          args=()
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            args+=(--verbose)
+          fi
+          python3 scripts/pin_drift.py "${args[@]+"${args[@]}"}" 2>&1 | tee pin-drift.log
+      - name: Summarize the verdict
+        if: always()
+        run: |
+          {
+            if [[ -f pin-drift.log ]] && grep -q '::error::' pin-drift.log; then
+              echo "## Pins behind by a minor version or more"
+              echo ""
+              grep '::error::' pin-drift.log | sed 's/::error::/- /'
+              echo ""
+              echo "Exact pins keep wheel builds reproducible. A pin this far behind is"
+              echo "raised here so its bump stays a deliberate, qualified decision: bump"
+              echo "the pin, build and test against the release, then merge. Renovate"
+              echo "proposes updates; this canary reports when a pin is behind and"
+              echo "nothing is proposing it. The canary only reports; it never updates"
+              echo "pins, opens pull requests or pushes."
+            elif [[ -f pin-drift.log ]] && grep -q '::warning::' pin-drift.log; then
+              echo "## Patch-level pin lag"
+              echo ""
+              echo "Every pin still resolves and sits within its release's minor line;"
+              echo "Renovate proposes these bumps, so the canary stays green:"
+              echo ""
+              grep '::warning::' pin-drift.log | sed 's/::warning::/- /'
+            elif [[ -f pin-drift.log ]] && grep -q 'pin drift check ' pin-drift.log; then
+              echo "## Pin drift check could not complete"
+              echo ""
+              echo "Inspect the failed checkout or index lookup before changing any pins."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
