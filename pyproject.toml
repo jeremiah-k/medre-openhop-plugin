@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
-  "medre==0.3.4",
+  "medre==0.3.5",
   "medre-adapter-meshcore==0.3.3",
   "medre-adapter-meshtastic==0.3.2",
 ]
