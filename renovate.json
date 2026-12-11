@@ -34,6 +34,13 @@
       "description": "Renovate's own tool pin is refreshed with deliberate Trunk toolchain upgrades, not tracked as a dependency",
       "matchDepNames": ["renovate"],
       "enabled": false
+    },
+    {
+      "description": "Update the uv tooling together each Monday",
+      "matchDepNames": ["astral-sh/setup-uv", "astral-sh/uv", "uv", "uv_build"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "uv toolchain",
+      "schedule": ["* * * * 1"]
     }
   ],
   "customDatasources": {
