@@ -18,7 +18,8 @@ upstreaming tighter integration remains pending.
 
 1. Build a wheel from the pinned source environment (`uv build --wheel`). The
    wheel contains the manager's schema-1 manifest and settings defaults. Its
-   direct requirements pin MEDRE, MeshCore, and Meshtastic to 0.3.0. Use a controlled
+   direct requirements pin MEDRE to 0.3.5, the MeshCore adapter to 0.3.3, and
+   the Meshtastic adapter to 0.3.2. Use a controlled
    wheel source for reproducible installs; the plugin manager's wheel checksum
    does not lock transitive dependencies. Check Python >=3.11 and native SDK
    availability on the actual target (including ARM64).
@@ -89,7 +90,7 @@ supported stopped-state procedure. Uninstall with data deletion is destructive.
 
 Generic plugin state, start/stop, and settings work with the existing HA
 integration. The optional `live_status` setting defaults to `false`.
-MEDRE 0.3.0 supports `run --status-file`. When enabled, it writes a content-free
+MEDRE 0.3.5 supports `run --status-file`. When enabled, it writes a content-free
 heartbeat to `data/runtime.json` for the manager's runtime endpoint. The
 Home Assistant monitoring extension can expose it through read-only sensors
 when installed separately.
