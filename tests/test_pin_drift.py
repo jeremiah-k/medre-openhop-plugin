@@ -1,6 +1,8 @@
 """The pin drift canary fails on material lag and stays quiet otherwise."""
 
 import importlib.util
+import re
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -43,20 +45,47 @@ def unreachable(package: str) -> tuple[str, frozenset[str]]:
     raise OSError("index down")
 
 
-def run_main(monkeypatch, argv=None, *, fetch):
+INDEX_PINS = {
+    "medre": "0.3.5",
+    "medre-adapter-meshcore": "0.3.3",
+    "medre-adapter-meshtastic": "0.3.2",
+}
+
+
+def pinned_pyproject(tmp_path, pins: dict[str, str]) -> Path:
+    """A pyproject.toml in tmp_path declaring exactly these pins."""
+    dependencies = "".join(
+        f'  "{name}=={version}",\n' for name, version in pins.items()
+    )
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        f'[project]\nname = "x"\ndependencies = [\n{dependencies}]\n',
+        encoding="utf-8",
+    )
+    return pyproject
+
+
+def run_main(tmp_path, argv=None, *, fetch, pins):
+    """Drive main() against a temporary project carrying these pins."""
     module = drift_module()
-    monkeypatch.chdir(ROOT)
-    return module.main([] if argv is None else argv, fetch=fetch)
+    argv = ["--pyproject", str(pinned_pyproject(tmp_path, pins)), *(argv or [])]
+    return module.main(argv, fetch=fetch)
 
 
 def test_the_tracked_pins_are_the_declared_exact_pins():
     module = drift_module()
-    pinned = module.pinned_versions((ROOT / "pyproject.toml").read_bytes())
+    text = (ROOT / "pyproject.toml").read_bytes()
+    pinned = module.pinned_versions(text)
     assert pinned == {
-        "medre": "0.3.5",
+        "medre": "0.3.6",
         "medre-adapter-meshcore": "0.3.3",
         "medre-adapter-meshtastic": "0.3.2",
     }
+    dependencies = tomllib.loads(text.decode("utf-8"))["project"]["dependencies"]
+    for requirement in dependencies:
+        assert re.fullmatch(
+            r"[a-z0-9._-]+==[0-9]+\.[0-9]+(?:\.[0-9]+)?", requirement
+        ), f"not an exact pin: {requirement}"
 
 
 def test_patch_lag_stays_within_the_release_line():
@@ -107,13 +136,13 @@ def test_a_pin_that_no_longer_resolves_is_an_error():
     assert errors == [("medre", "0.3.1", "is not a released version (latest 0.3.5)")]
 
 
-def test_patch_lag_warns_without_failing(capsys, monkeypatch):
+def test_patch_lag_warns_without_failing(capsys, tmp_path):
     fetch = index_of_versions(
         medre=("0.3.5",),
         **{"medre-adapter-meshcore": ("0.3.3", "0.3.4")},
         **{"medre-adapter-meshtastic": ("0.3.2",)},
     )
-    assert run_main(monkeypatch, fetch=fetch) == 0
+    assert run_main(tmp_path, fetch=fetch, pins=INDEX_PINS) == 0
     out = capsys.readouterr().out
     assert "Patch lag: medre-adapter-meshcore pin 0.3.3 trails release 0.3.4" in out
     assert "::warning::" not in out
@@ -121,13 +150,13 @@ def test_patch_lag_warns_without_failing(capsys, monkeypatch):
     assert "pinned" not in out, "quiet runs print no per-pin detail"
 
 
-def test_minor_lag_fails_the_run(capsys, monkeypatch):
+def test_minor_lag_fails_the_run(capsys, tmp_path):
     fetch = index_of_versions(
         medre=("0.3.5",),
         **{"medre-adapter-meshcore": ("0.3.3", "0.4.1")},
         **{"medre-adapter-meshtastic": ("0.3.2",)},
     )
-    assert run_main(monkeypatch, fetch=fetch) == 1
+    assert run_main(tmp_path, fetch=fetch, pins=INDEX_PINS) == 1
     errors = [
         line
         for line in capsys.readouterr().out.splitlines()
@@ -139,20 +168,20 @@ def test_minor_lag_fails_the_run(capsys, monkeypatch):
     ]
 
 
-def test_dispatch_prints_the_full_detail(capsys, monkeypatch):
+def test_dispatch_prints_the_full_detail(capsys, tmp_path):
     fetch = index_of_versions(
         medre=("0.3.5",),
         **{"medre-adapter-meshcore": ("0.3.3",)},
         **{"medre-adapter-meshtastic": ("0.3.2",)},
     )
-    assert run_main(monkeypatch, ["--verbose"], fetch=fetch) == 0
+    assert run_main(tmp_path, ["--verbose"], fetch=fetch, pins=INDEX_PINS) == 0
     out = capsys.readouterr().out
     assert "medre: pinned 0.3.5, released 0.3.5" in out
     assert "medre-adapter-meshcore: pinned 0.3.3, released 0.3.3" in out
     assert "medre-adapter-meshtastic: pinned 0.3.2, released 0.3.2" in out
 
 
-def test_a_missing_package_is_an_error(capsys, monkeypatch):
+def test_a_missing_package_is_an_error(capsys, tmp_path):
     module = drift_module()
 
     def fetch(package: str):
@@ -160,13 +189,20 @@ def test_a_missing_package_is_an_error(capsys, monkeypatch):
             raise module.IndexMiss(package)
         return ("0.3.3", frozenset({"0.3.3"}))
 
-    assert run_main(monkeypatch, fetch=fetch) == 1
+    assert (
+        run_main(
+            tmp_path,
+            fetch=fetch,
+            pins={"medre": "0.3.5", "medre-adapter-meshcore": "0.3.3"},
+        )
+        == 1
+    )
     out = capsys.readouterr().out
     assert "::error::medre pin 0.3.5 is missing from the index" in out
 
 
-def test_an_unreachable_index_is_reported_as_incomplete(monkeypatch):
-    assert run_main(monkeypatch, fetch=unreachable) == 2
+def test_an_unreachable_index_is_reported_as_incomplete(tmp_path):
+    assert run_main(tmp_path, fetch=unreachable, pins=INDEX_PINS) == 2
 
 
 def test_a_pyproject_without_exact_pins_is_reported_as_incomplete(
@@ -223,7 +259,7 @@ def test_index_ignores_yanked_empty_and_prerelease_candidates(monkeypatch):
     assert module.review({"medre": "0.4.0"}, {"medre": (latest, available)})[0]
 
 
-def test_unsupported_version_comparison_is_incomplete(capsys, monkeypatch):
+def test_unsupported_version_comparison_is_incomplete(capsys, tmp_path):
     fetch = index_of_versions(
         medre=("0.3.5", "0.4.0rc1"),
         **{
@@ -231,5 +267,5 @@ def test_unsupported_version_comparison_is_incomplete(capsys, monkeypatch):
             "medre-adapter-meshtastic": ("0.3.2",),
         },
     )
-    assert run_main(monkeypatch, fetch=fetch) == 2
+    assert run_main(tmp_path, fetch=fetch, pins=INDEX_PINS) == 2
     assert "cannot compare versions" in capsys.readouterr().err
