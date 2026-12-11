@@ -18,8 +18,8 @@ upstreaming tighter integration remains pending.
 
 1. Build a wheel from the pinned source environment (`uv build --wheel`). The
    wheel contains the manager's schema-1 manifest and settings defaults. Its
-   direct requirements pin MEDRE to 0.3.5, the MeshCore adapter to 0.3.3, and
-   the Meshtastic adapter to 0.3.2. Use a controlled
+   direct requirements are the exact pins declared in `pyproject.toml`, the
+   single place that names them. Use a controlled
    wheel source for reproducible installs; the plugin manager's wheel checksum
    does not lock transitive dependencies. Check Python >=3.11 and native SDK
    availability on the actual target (including ARM64).
