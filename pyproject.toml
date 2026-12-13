@@ -8,7 +8,7 @@ license = "MIT"
 dependencies = [
   "medre==0.3.6",
   "medre-adapter-meshcore==0.3.3",
-  "medre-adapter-meshtastic==0.3.2",
+  "medre-adapter-meshtastic==0.3.3",
 ]
 
 [project.scripts]
