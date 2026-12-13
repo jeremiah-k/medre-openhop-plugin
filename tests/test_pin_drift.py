@@ -73,19 +73,29 @@ def run_main(tmp_path, argv=None, *, fetch, pins):
 
 
 def test_the_tracked_pins_are_the_declared_exact_pins():
+    """The parser surfaces exactly the declared pins.
+
+    The tracked package set and the exact-pin form are the invariants; the
+    versions themselves move with dependency updates, so they are read from
+    the declaration instead of restated here.
+    """
     module = drift_module()
     text = (ROOT / "pyproject.toml").read_bytes()
     pinned = module.pinned_versions(text)
-    assert pinned == {
-        "medre": "0.3.6",
-        "medre-adapter-meshcore": "0.3.3",
-        "medre-adapter-meshtastic": "0.3.2",
+    assert set(pinned) == {
+        "medre",
+        "medre-adapter-meshcore",
+        "medre-adapter-meshtastic",
     }
     dependencies = tomllib.loads(text.decode("utf-8"))["project"]["dependencies"]
+    declared: dict[str, str] = {}
     for requirement in dependencies:
         assert re.fullmatch(
             r"[a-z0-9._-]+==[0-9]+\.[0-9]+(?:\.[0-9]+)?", requirement
         ), f"not an exact pin: {requirement}"
+        name, _, version = requirement.partition("==")
+        declared[name] = version
+    assert pinned == declared, "the parser must surface every declared exact pin"
 
 
 def test_patch_lag_stays_within_the_release_line():
