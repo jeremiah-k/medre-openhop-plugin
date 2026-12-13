@@ -25,6 +25,24 @@
       "enabled": false
     },
     {
+      "description": "MEDRE core and its adapter family requalify as one set; bundle their bumps into a single medre family PR instead of one PR per package",
+      "matchDepNames": [
+        "medre",
+        "medre-adapter-matrix",
+        "medre-adapter-meshtastic",
+        "medre-adapter-lxmf",
+        "medre-adapter-meshcore",
+        "medre-adapter-xmpp",
+        "medre-adapter-simplexchat",
+        "medre-adapter-chatmail",
+        "medre-adapter-telegram",
+        "medre-adapter-discord",
+        "medre-adapter-bitchat",
+        "medre-adapter-irc"
+      ],
+      "groupName": "medre family"
+    },
+    {
       "description": "Review CLI releases from the launcher manifest without a release timestamp",
       "matchDatasources": ["custom.trunk-cli"],
       "minimumReleaseAge": "0 days",
