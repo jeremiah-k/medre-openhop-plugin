@@ -58,6 +58,14 @@ or credentials leaking into this one. Python isolated mode excludes inherited
 ownership. The launch lock protects this wrapper, not arbitrary standalone
 MEDRE invocations; do not run another bridge against the same identity or state.
 
+The launcher reads the manager's `config.json` settings and the `runtime.json`
+status heartbeat through one bounded reader: the file is opened with
+`O_NOFOLLOW` and `O_NONBLOCK` and validated on the opened descriptor, so a
+symlink or FIFO substituted before the read is rejected instead of followed or
+blocking, and reads are capped at 16 KiB. Content must be UTF-8 with an
+optional byte-order mark; duplicate keys, non-finite numbers, invalid UTF-8
+and non-object documents fail closed.
+
 Because MEDRE runs isolated, the plugin venv must satisfy its own dependency
 closure. It can end up incomplete without any error at install time: when the
 surrounding manager environment exports another Python environment through

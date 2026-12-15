@@ -184,3 +184,62 @@ def test_unsupported_status_does_not_mutate_venv(data, monkeypatch):
         launcher, "_ensure_adapter_closure", lambda _: pytest.fail("repair ran")
     )
     assert launcher.main() == 2
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'{"live_status":false,"live_status":true}',
+        b'{"x":NaN}',
+        b'{"x":1e1000}',
+        '{"live_status":true}'.encode("utf-16"),
+    ],
+)
+def test_plugin_json_rejects_ambiguous_or_non_utf8_input(data, payload):
+    path = data / "config.json"
+    path.write_bytes(payload)
+    with pytest.raises(launcher.LaunchError):
+        launcher._json_object(path)
+
+
+def test_plugin_json_rejects_fifo_and_symlink(data):
+    path = data / "config.json"
+    os.mkfifo(path)
+    with pytest.raises(launcher.LaunchError):
+        launcher._json_object(path)
+    path.unlink()
+    target = data / "target.json"
+    target.write_text("{}")
+    path.symlink_to(target)
+    with pytest.raises(launcher.LaunchError):
+        launcher._json_object(path)
+
+
+def test_plugin_json_accepts_utf8_bom(data):
+    path = data / "config.json"
+    path.write_bytes(b'\xef\xbb\xbf{"live_status":true}')
+    assert launcher._json_object(path) == {"live_status": True}
+
+
+def test_plugin_json_rejects_replacement_before_open(data, monkeypatch):
+    # Swap the regular file for a symlink to valid JSON inside the window
+    # before open(); only descriptor-based validation sees the substitution.
+    path = data / "config.json"
+    path.write_bytes(b"{}")
+    replacement = data / "replacement.json"
+    replacement.write_text("{}")
+    real_os_open = os.open
+    replaced = False
+
+    def replace_before_open(file, flags, *args, **kwargs):
+        nonlocal replaced
+        if Path(file) == path and not replaced:
+            replaced = True
+            path.unlink()
+            path.symlink_to(replacement)
+        return real_os_open(file, flags, *args, **kwargs)
+
+    monkeypatch.setattr(launcher.os, "open", replace_before_open)
+    with pytest.raises(launcher.LaunchError):
+        launcher._json_object(path)
+    assert replaced
