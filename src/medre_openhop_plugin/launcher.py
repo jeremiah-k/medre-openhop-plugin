@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import math
 import os
 import stat
 import subprocess  # nosec B404 - drives the pinned interpreter with literal argv
@@ -27,15 +28,49 @@ class LaunchError(ValueError):
     """Unsafe or incomplete plugin configuration."""
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value: dict[str, Any] = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("duplicate JSON key")
+        value[key] = item
+    return value
+
+
+def _finite_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("non-finite JSON number")
+    return result
+
+
+def _reject_constant(_value: str) -> Any:
+    raise ValueError("non-finite JSON number")
+
+
 def _json_object(path: Path) -> dict[str, Any]:
-    if path.is_symlink() or not path.is_file():
-        raise LaunchError("Expected a regular plugin-owned JSON file")
-    with path.open("rb") as stream:
-        content = stream.read(_MAX_JSON + 1)
+    # Check the opened descriptor, not a pathname that can change before
+    # open(). Nonblocking open also prevents a substituted FIFO from stalling.
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise LaunchError("Expected a regular plugin-owned JSON file")
+            if info.st_size > _MAX_JSON:
+                raise LaunchError("Plugin JSON file is too large")
+            content = stream.read(_MAX_JSON + 1)
+    except OSError as exc:
+        raise LaunchError("Cannot read plugin-owned JSON file") from exc
     if len(content) > _MAX_JSON:
         raise LaunchError("Plugin JSON file is too large")
     try:
-        value = json.loads(content)
+        value = json.loads(
+            content.decode("utf-8-sig"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+            parse_float=_finite_float,
+        )
     except (UnicodeError, ValueError, RecursionError) as exc:
         raise LaunchError("Invalid plugin JSON file") from exc
     if not isinstance(value, dict):
