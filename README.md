@@ -73,23 +73,25 @@ surrounding manager environment exports another Python environment through
 site-packages this way — pip treats those copies as satisfying the plugin
 wheel's requirements and skips installing them into the venv. MEDRE's isolated
 interpreter never sees those copies, so the MeshCore adapter then reports its
-SDK as missing. The launcher therefore verifies, before every start and in the
-same isolated mode MEDRE will run under, that the dependency closure reachable
-from the plugin, core and every installed MEDRE adapter is satisfied by the
-plugin venv itself, including requested extras. Missing mandatory roots,
-invalid metadata, direct-reference requirements and incompatible installed
-versions fail closed. A repair installs only absent index dependencies using
-`--no-deps` and binary wheels, then rechecks the closure in bounded rounds.
-It preserves explicit pip index and certificate environment settings and
-ignores pip configuration files, which can change the installation target
-or force reinstalls. An interrupted repair leaves a marker in the venv.
-The next start verifies the closure and clears the marker if it is complete.
-An incomplete closure receives a bounded repair, and an inconsistent
-installation fails closed with the manual-repair message. A
-healthy venv uses local metadata and recorded-file size checks only. This is
-not a package integrity attestation or replacement for SDK qualification.
-The long-term fix belongs at installation time in the manager, not repeated
-runtime repair.
+SDK as missing.
+
+The launcher therefore verifies, before every start and in the same isolated
+mode MEDRE will run under, that the dependency closure reachable from the
+plugin, core and every installed MEDRE adapter is satisfied by the plugin venv
+itself, including requested extras. Missing mandatory roots, invalid metadata,
+direct-reference requirements and incompatible installed versions fail closed.
+A repair installs only absent index dependencies using `--no-deps` and binary
+wheels, then rechecks the closure in bounded rounds. It preserves explicit pip
+index and certificate environment settings and ignores pip configuration
+files, which can change the installation target or force reinstalls.
+
+An interrupted repair leaves a marker in the venv. The next start verifies the
+closure and clears the marker if it is complete. An incomplete closure
+receives a bounded repair, and an inconsistent installation fails closed with
+the manual-repair message. A healthy venv uses local metadata and
+recorded-file size checks only. This is not a package integrity attestation or
+replacement for SDK qualification. The long-term fix belongs at installation
+time in the manager, not repeated runtime repair.
 
 `data/medre/` survives plugin upgrades. Back it up only under the project's
 supported stopped-state procedure. Uninstall with data deletion is destructive.
@@ -102,6 +104,7 @@ MEDRE 0.3.5 supports `run --status-file`. When enabled, it writes a content-free
 heartbeat to `data/runtime.json` for the manager's runtime endpoint. The
 Home Assistant monitoring extension can expose it through read-only sensors
 when installed separately.
+
 Check heartbeat freshness before treating a sensor value as current. Verify
 message delivery from the receiving client.
 
