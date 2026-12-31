@@ -7,8 +7,8 @@ requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
   "medre==0.4.1",
-  "medre-adapter-meshcore==0.4.0",
-  "medre-adapter-meshtastic==0.4.0",
+  "medre-adapter-meshcore==0.4.1",
+  "medre-adapter-meshtastic==0.4.1",
 ]
 
 [project.scripts]
